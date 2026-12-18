@@ -24,6 +24,14 @@ The list changes every day, and AmneziaVPN only imports it by hand. This app fet
 - **Backup** of AmneziaVPN's settings before every change
 - **Diff**: what was added and removed by the last Update
 
+## Install
+
+1. Download `AmneziaSplitRoutesUpdater-1.0.dmg` from [Releases](https://github.com/sabahtalateh/AmneziaSplitRoutesUpdater/releases).
+2. Open it and drag **Amnezia Split Routes Updater** to **Applications**.
+3. The app is not notarized, so the first launch is blocked: open **System Settings → Privacy & Security** and click **Open Anyway**.
+
+Requires macOS 27.2 or later.
+
 ## Building
 
 Open `AmneziaSplitRoutesUpdater.xcodeproj` in Xcode and run the **AmneziaSplitRoutesUpdater** scheme. macOS only.

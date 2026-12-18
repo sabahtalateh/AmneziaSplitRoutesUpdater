@@ -10,7 +10,7 @@
             ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
             <ActionContent
                title = "Restart the desktop widget after a Debug build"
-               scriptText = "# The running widget process keeps the old code after a rebuild; quit it and chronod so the next&#10;# redraw (the app asks for one at launch) starts the new extension. Debug only.&#10;[ &quot;$CONFIGURATION&quot; = Debug ] || exit 0&#10;# By process name: a full command-line match also hit shells whose arguments mention the path.&#10;pkill -x AmneziaSplitRoutesWidget&#10;killall chronod&#10;exit 0&#10;">
+               scriptText = "# The running widget process keeps the old code after a rebuild; quit it and chronod so the next&#10;# redraw (the app asks for one at launch) starts the new extension. Debug only.&#10;[ &quot;$CONFIGURATION&quot; = Debug ] || exit 0&#10;# Match the executable path (ps comm), not the command line: a command-line match also hit shells whose&#10;# arguments mention the path, and pkill -x never matched (process names are cut to 16 characters).&#10;for p in $(pgrep -f AmneziaSplitRoutesWidget.appex); do&#10;  case &quot;$(ps -o comm= -p $p)&quot; in */AmneziaSplitRoutesWidget.appex/Contents/MacOS/AmneziaSplitRoutesWidget) kill $p;; esac&#10;done&#10;killall chronod&#10;exit 0&#10;">
                <EnvironmentBuildable>
                   <BuildableReference
                      BuildableIdentifier = "primary"

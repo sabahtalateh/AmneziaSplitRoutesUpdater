@@ -19,7 +19,7 @@ A JSON array of objects; `hostname` holds a domain or a CIDR range, `ip` is empt
 
 ## Install
 
-Build it from Xcode (see Run). A Release build can be copied to `/Applications`; it is signed with a development certificate, so it runs on this Mac, and other Macs will ask to allow it in System Settings → Privacy & Security. Keep one copy of the app registered: a second copy with the same bundle id breaks the widget's Update button.
+Download the DMG from the GitHub Releases page, or build it from Xcode (see Run). The release DMG holds a Release build and a link to `/Applications`; it is not notarized (no Developer ID certificate), so the first launch needs **Open Anyway** in System Settings → Privacy & Security. A Release build it is signed with a development certificate, so it runs on this Mac, and other Macs will ask to allow it in System Settings → Privacy & Security. Keep one copy of the app registered: a second copy with the same bundle id breaks the widget's Update button.
 
 The icon is a placeholder: a blue-to-teal square with a white branch symbol.
 
