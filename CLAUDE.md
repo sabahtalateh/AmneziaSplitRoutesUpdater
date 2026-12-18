@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Agent instructions for AmneziaSplitRoutesUpdater. What the app does and the planned flow: [README.md](README.md).
+Agent instructions for AmneziaSplitRoutesUpdater. Short overview for people: [README.md](README.md); what the app does in detail: [docs/USAGE.md](docs/USAGE.md).
 
 @ARCHITECTURE.md
 
@@ -23,4 +23,4 @@ Agent instructions for AmneziaSplitRoutesUpdater. What the app does and the plan
 - Default source list URL: `https://github.com/lib4u/amnezia-tunneling-ru/releases/download/latest/amnezia-ip.json` (`AppSettings.defaultSourceURL`); the user can override it in settings (`UserDefaults` key `sourceURL`) and add more lists (`extraSourceURLs`, merged into one file).
 - The settings window is a SwiftUI `Window` scene with `.defaultLaunchBehavior(.suppressed)`; `AppDelegate` must stay `@Observable` (not `ObservableObject`), otherwise the `App` body does not react and the window never opens. Settings… must keep opening the window through `NSWorkspace.openApplication(at: Bundle.main.bundleURL)`: a plain `openWindow` + `NSApp.activate()` from a menu bar item is refused by the system while the user works in another app, and the window opens behind it (measured). Do not add `LSUIElement` back: with it the system never activates the app at launch and only the deprecated `activate(ignoringOtherApps:)` brings the window to the front. Details and measurements: `docs/decisions/0001-settings-window.md`.
 - Tests do not check the UI; they cover `ListUpdater` with a mocked `URLProtocol` and a temp directory.
-- Update `README.md`, `ARCHITECTURE.md` and `CHANGELOG.md` in the same change as the code.
+- Update `docs/USAGE.md`, `ARCHITECTURE.md` and `CHANGELOG.md` in the same change as the code; `README.md` only when a headline feature changes (keep it short).

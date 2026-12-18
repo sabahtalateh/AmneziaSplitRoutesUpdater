@@ -639,3 +639,4 @@ Asked: switching Show in Menu Bar crashed the app; the widget's Update opened th
 - Asked (voice): drop the gray "No Changes"; show "+3 −1" only when the hosts changed.
 - Asked (voice): hosts and the next Update in one column, the Update button beside them instead of on the top row.
 - The two-row column squeezed the rows together, and an overlay in the corner could cover text; asked (voice): the Update button at the right end of the schedule row, in the row itself. Rows stay spread evenly by Spacers.
+- Asked (voice): the README was huge and read like notes for agents. The detailed text moved to `docs/USAGE.md` (stale "planned" sections dropped); the README is now a short overview with the widget picture, features and how to build.
