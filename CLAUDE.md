@@ -1,0 +1,26 @@
+# CLAUDE.md
+
+Agent instructions for AmneziaSplitRoutesUpdater. What the app does and the planned flow: [README.md](README.md).
+
+@ARCHITECTURE.md
+
+## Commands
+
+- Build: `xcodebuild -project AmneziaSplitRoutesUpdater.xcodeproj -scheme AmneziaSplitRoutesUpdater -configuration Debug -destination 'platform=macOS' build`
+- Release build for `dist/`: `xcodebuild -project AmneziaSplitRoutesUpdater.xcodeproj -scheme AmneziaSplitRoutesUpdater -configuration Release -destination 'platform=macOS' -derivedDataPath <dd> build`, then copy `<dd>/Build/Products/Release/AmneziaSplitRoutesUpdater.app` to `dist/`.
+- App icon: `AmneziaSplitRoutesUpdater/Assets.xcassets/AppIcon.appiconset` (placeholder PNGs 16–1024 px, `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`).
+- Run: open the built `AmneziaSplitRoutesUpdater.app`; the settings window opens with a Dock icon, closing it leaves only the menu bar icon (unless Show in Menu Bar is off). The desktop widget comes from the embedded `AmneziaSplitRoutesWidget.appex`; after a rebuild, `killall chronod` makes WidgetKit pick up the new extension. Keep one registered copy of the app: a second build with the same bundle id (Debug in DerivedData, an old copy) breaks the widget's Update button ("no metadata for UpdateListIntent") and can launch instead of the installed app; unregister extras with `lsregister -u <path>`, then `killall linkd chronod`. While the app is developed from Xcode (since 2026-12-18), the registered copy is the Debug build in DerivedData that Xcode's Run starts: no copy in /Applications, so do not unregister the Debug build after tests and do not install a Release build there unless asked. The shared scheme's Build post-action (`xcshareddata/xcschemes/AmneziaSplitRoutesUpdater.xcscheme`) quits the running widget process and `chronod` after each Debug build, so Run shows the new widget; the app's launch publish asks for the redraw.
+- Project file edits: `xcrun xcodeproj` is not installed on this Mac; hand edits of `project.xcproj` follow the existing JSON shape.
+- Test: `xcodebuild test -project AmneziaSplitRoutesUpdater.xcodeproj -scheme AmneziaSplitRoutesUpdater -destination 'platform=macOS'` (Swift Testing; one test hits the real GitHub URL, tagged `.network`).
+- Real AmneziaVPN settings read check (this Mac only, read-only, prints the key count): prefix the test command with `TEST_RUNNER_CHECK_AMNEZIA=1`.
+- Tests must never quit, open or write the real AmneziaVPN: construct `ListUpdater` with `amnezia: nil` or a `FakeAmneziaVPN`.
+
+## Conventions
+
+- SwiftUI and AppKit, macOS only (the menu bar menu is `NSStatusItem` + `NSMenu`). Keep the target macOS-only.
+- App Sandbox is on: write app data only under `URL.applicationSupportDirectory`; network access needs the outgoing-connections entitlement.
+- Project file is Xcode 27's JSON-like `project.xcproj` (not `project.pbxproj`); the `AmneziaSplitRoutesUpdater/` folder is synced, so new Swift files there are picked up without editing the project file.
+- Default source list URL: `https://github.com/lib4u/amnezia-tunneling-ru/releases/download/latest/amnezia-ip.json` (`AppSettings.defaultSourceURL`); the user can override it in settings (`UserDefaults` key `sourceURL`) and add more lists (`extraSourceURLs`, merged into one file).
+- The settings window is a SwiftUI `Window` scene with `.defaultLaunchBehavior(.suppressed)`; `AppDelegate` must stay `@Observable` (not `ObservableObject`), otherwise the `App` body does not react and the window never opens. Settings… must keep opening the window through `NSWorkspace.openApplication(at: Bundle.main.bundleURL)`: a plain `openWindow` + `NSApp.activate()` from a menu bar item is refused by the system while the user works in another app, and the window opens behind it (measured). Do not add `LSUIElement` back: with it the system never activates the app at launch and only the deprecated `activate(ignoringOtherApps:)` brings the window to the front. Details and measurements: `docs/decisions/0001-settings-window.md`.
+- Tests do not check the UI; they cover `ListUpdater` with a mocked `URLProtocol` and a temp directory.
+- Update `README.md`, `ARCHITECTURE.md` and `CHANGELOG.md` in the same change as the code.

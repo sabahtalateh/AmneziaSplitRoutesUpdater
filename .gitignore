@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Xcode per-user state and build output
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcarchive
+*.xcresult
+
+# Release builds copied here before installing (see ARCHITECTURE.md)
+dist/*
+!dist/.gitkeep
+
+# Local Claude Code settings
+.claude/settings.local.json

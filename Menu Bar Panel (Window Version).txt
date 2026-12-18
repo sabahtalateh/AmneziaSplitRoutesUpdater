@@ -1,0 +1,284 @@
+// Menu bar panel as a window (MenuBarExtra .window style), saved 2026-12-16 before switching to a system menu (NSStatusItem + NSMenu).
+// Two files follow: MyApp.swift and MenuBarView.swift.
+
+// ===== MyApp.swift =====
+import SwiftUI
+
+@main struct MyApp: App {
+    static let settingsWindowID = "settings"
+
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
+    // One updater for the menu and the settings window, so both show the same state and changes.
+    @State private var updater = ListUpdater()
+
+    var body: some Scene {
+        MenuBarExtra("Amnezia Split Routes Updater", systemImage: "arrow.triangle.branch") {
+            MenuBarView(updater: updater)
+        }
+        // A panel instead of a menu: a menu closes on every click, the panel stays open during Update
+        // so the step it is on can be watched on the Update button.
+        .menuBarExtraStyle(.window)
+        Window("Amnezia Split Routes Updater", id: Self.settingsWindowID) {
+            SettingsView()
+                .environment(updater)
+                // Dock icon only while the window is open.
+                .onAppear { NSApp.setActivationPolicy(.regular) }
+                .onDisappear { NSApp.setActivationPolicy(.accessory) }
+        }
+        .windowResizability(.contentMinSize)
+        // Default size fits the form with a couple of extra rows; more rows scroll inside.
+        .defaultSize(width: 560, height: 520)
+        // Never auto-open at launch; AppDelegate asks for the window unless the app was launched at login.
+        .defaultLaunchBehavior(.suppressed)
+        .onChange(of: appDelegate.settingsWindowRequests) {
+            openWindow(id: Self.settingsWindowID)
+        }
+    }
+}
+
+// ===== MenuBarView.swift =====
+import SwiftUI
+
+struct MenuBarView: View {
+    let updater: ListUpdater
+
+    // Layout of the system's menu bar panels (Wi-Fi, Sound): rows are inset 6 pt from the panel's edges and highlight
+    // across that whole width with a rounded gray background; text sits 8 pt inside the row (14 pt from the edge),
+    // and the header and dividers use the same 14 pt.
+    private static let rowInset: CGFloat = 6
+    private static let textInset: CGFloat = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                // Re-evaluated every 30 s so "5 minutes ago" keeps counting while the panel is open.
+                // Two lines so nothing is cut off: the title, then counts in smaller gray text.
+                VStack(alignment: .leading, spacing: 2) {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(statusText(now: context.date))
+                            .font(.headline)
+                            .modifier(Shimmer(active: updater.isUpdating))
+                    }
+                    // The same white glint as the title, sized to this line.
+                    if let detailText {
+                        Text(detailText)
+                            .font(.callout.monospaced())
+                            .modifier(Shimmer(active: updater.isUpdating))
+                            // After the glint, so the glint's mask gets the letters at full strength, not gray.
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                // Stays in the open panel; while updating it shows the current step.
+                Button {
+                    Task { await updater.update() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if updater.isUpdating {
+                            // A symbol spinner, not ProgressView: the system spinner keeps its own dark color on the
+                            // prominent button, the symbol takes the button's white text color.
+                            Image(systemName: "progress.indicator")
+                                .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing, options: .repeating)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        // A new title slides in from below and pushes the old one out, instead of jumping.
+                        Text(buttonTitle)
+                            .id(buttonTitle)
+                            .transition(.push(from: .bottom))
+                    }
+                    .animation(.easeInOut(duration: 0.25), value: buttonTitle)
+                    .clipped()
+                    .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+                .disabled(updater.isUpdating)
+            }
+            .padding(.horizontal, Self.textInset)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
+            divider
+            Button("Settings…", systemImage: "gearshape") {
+                // The panel stays open on clicks (so Update can show its steps); Settings closes it by hand.
+                // While its button is being clicked the panel is the key window, and the only NSPanel the app has.
+                if let panel = NSApplication.shared.keyWindow as? NSPanel {
+                    panel.close()
+                }
+                // Ask Launch Services to open this app again: the reopen path opens the window and the system
+                // activates a user-launched app, which a plain activate() from a menu bar item is refused (measured).
+                NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+            }
+            .keyboardShortcut(",")
+            divider
+            Button("Quit", systemImage: "power") {
+                NSApplication.shared.terminate(nil)
+            }
+            .keyboardShortcut("q")
+        }
+        .buttonStyle(MenuItemButtonStyle(textInset: Self.textInset))
+        .labelStyle(MenuItemLabelStyle())
+        .padding(Self.rowInset)
+        .frame(width: 300, alignment: .leading)
+    }
+
+    // A thin line between groups, inset like the text, with a little space above and below.
+    private var divider: some View {
+        Divider()
+            .padding(.horizontal, Self.textInset)
+            .padding(.vertical, 5)
+    }
+
+    // "just now", "5 minutes ago", "3 hours ago"; days are not counted, past 24 hours it says so.
+    static func timeAgo(_ date: Date, now: Date) -> String {
+        let minutes = Int(max(0, now.timeIntervalSince(date)) / 60)
+        switch minutes {
+        case 0: return "Just Now"
+        case 1: return "1 Minute Ago"
+        case 2..<60: return "\(minutes) Minutes Ago"
+        case 60..<120: return "1 Hour Ago"
+        case 120..<(24 * 60): return "\(minutes / 60) Hours Ago"
+        default: return "More Than 24 Hours Ago"
+        }
+    }
+
+    private var buttonTitle: String {
+        if case .updating(let step) = updater.state { return step.title }
+        return "Update"
+    }
+
+    // While an Update runs, the status from before it started; afterwards the live one.
+    private var shown: ListUpdater.Snapshot {
+        if case .updating = updater.state, let before = updater.beforeUpdate { return before }
+        return ListUpdater.Snapshot(state: updater.state, lastUpdate: updater.lastUpdate,
+                                    savedCount: updater.savedCount, changes: updater.lastChanges)
+    }
+
+    private func statusText(now: Date) -> String {
+        Self.title(shown, now: now)
+    }
+
+    private var detailText: String? {
+        Self.detail(shown)
+    }
+
+    static func title(_ shown: ListUpdater.Snapshot, now: Date) -> String {
+        switch shown.state {
+        case .updated(let date, _):
+            return "Updated \(timeAgo(date, now: now))"
+        case .failed:
+            return "Update Failed"
+        case .idle, .updating:
+            guard let date = shown.lastUpdate else { return "List Not Downloaded Yet" }
+            return "Updated \(timeAgo(date, now: now))"
+        }
+    }
+
+    static func detail(_ shown: ListUpdater.Snapshot) -> String? {
+        if case .failed = shown.state { return "Details in the System Log" }
+        return detail(count: shown.savedCount, changes: shown.changes)
+    }
+
+    // "13133 (+3; −1)": entries in the saved list and the changes of the last Update that had something to compare.
+    static func detail(count: Int?, changes: ListUpdater.Changes?) -> String? {
+        guard let count else { return nil }
+        guard let changes else { return "\(count)" }
+        return "\(count) (+\(changes.added.count); −\(changes.removed.count))"
+    }
+}
+
+// A full-width row with a soft gray rounded highlight under the pointer, like the rows of the system's Wi-Fi panel
+// in the menu bar; the text keeps its normal color.
+struct MenuItemButtonStyle: ButtonStyle {
+    let textInset: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        MenuItemRow(configuration: configuration, textInset: textInset)
+    }
+
+    private struct MenuItemRow: View {
+        let configuration: ButtonStyleConfiguration
+        let textInset: CGFloat
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            let highlighted = isEnabled && (isHovered || configuration.isPressed)
+            configuration.label
+                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .padding(.horizontal, textInset)
+                .padding(.vertical, 2)
+                .background {
+                    // A translucent gray of the text color: light on dark panels, dark on light ones.
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(.primary.opacity(highlighted ? (configuration.isPressed ? 0.15 : 0.1) : 0))
+                }
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+                .opacity(isEnabled ? 1 : 0.5)
+        }
+    }
+}
+
+// Icon in a fixed-width column so the titles of all rows start at the same place.
+// A white glint that sweeps across the text from the left edge while active (the status lines during an Update),
+// drawn only on the letters, at full strength whatever their color. While it runs the letters dim (in Light and
+// Dark Mode alike; in Dark Mode white would not show on white otherwise) and the glint lights them up as it passes.
+// With Reduce Motion on, the text only dims.
+struct Shimmer: ViewModifier {
+    var active: Bool
+    var period: TimeInterval = 1.2
+    // Fixed position of the glint, 0…1 across the line; for rendering tests. nil: it moves.
+    var phase: Double? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // When the glint was switched on: every sweep is counted from here, so the first one starts at the left edge.
+    @State private var start = Date()
+
+    private var baseOpacity: Double {
+        guard active else { return 1 }
+        return reduceMotion ? 0.6 : 0.45
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(baseOpacity)
+            // Dimming and the glint fade in and out instead of switching at once.
+            .animation(.easeInOut(duration: 0.25), value: baseOpacity)
+            .overlay {
+                ZStack {
+                    if active && !reduceMotion {
+                    TimelineView(.animation(paused: phase != nil)) { context in
+                        let t = phase ?? max(0, context.date.timeIntervalSince(start))
+                            .truncatingRemainder(dividingBy: period) / period
+                        GeometryReader { geo in
+                            let band = max(40, geo.size.width * 0.35)
+                            LinearGradient(colors: [.white.opacity(0), .white, .white.opacity(0)],
+                                           startPoint: .leading, endPoint: .trailing)
+                                .frame(width: band, height: geo.size.height)
+                                .offset(x: -band + t * (geo.size.width + band))
+                        }
+                    }
+                    .mask { content.foregroundStyle(.white) }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: active)
+            }
+            .onChange(of: active, initial: true) { _, isActive in
+                if isActive { start = Date() }
+            }
+    }
+}
+
+struct MenuItemLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+            configuration.title
+        }
+    }
+}
